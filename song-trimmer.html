@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Song Trimmer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+<style>
+  :root{
+    --bg:#EEF1F5; --surface:#FFFFFF; --surface2:#F3F5F8; --ink:#0F1D33; --muted:#667085; --line:#D9DEE7;
+    --navy:#0A2547; --green:#00B94F; --green-dark:#00963F; --green-soft:#E6F9EC;
+    --red:#E5484D; --red-soft:#FDECEC; --amber:#B7791F; --amber-soft:#FFF4D6;
+    --wave:#B9C4D6; --wave-sel:#00B94F; --shadow:0 10px 30px rgba(10,37,71,.10);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0A1120; --surface:#121E36; --surface2:#0F1930; --ink:#EFF4FF; --muted:#9AA8C2; --line:#24314F;
+      --navy:#0A2547; --green:#2EE06F; --green-dark:#2EE06F; --green-soft:#0E2E1E;
+      --red:#FF6B6F; --red-soft:#3A1E22; --amber:#FFC24B; --amber-soft:#332A12;
+      --wave:#3A4A6B; --wave-sel:#2EE06F; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding:18px 16px 28px;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px), 28px);
+  }
+  button,[role="button"],select,input{font:inherit}
+  button,select,input[type="number"]{min-height:44px}
+  .wrap{max-width:980px;margin:0 auto}
+  /* Steps */
+  .steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .step{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px 7px 7px;font-size:13.5px;font-weight:700}
+  .step b{width:26px;height:26px;border-radius:999px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+  @media (prefers-color-scheme: dark){ .step b{background:var(--green);color:#06280F} }
+  .step.active{border-color:var(--green);box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 25%, transparent)}
+  .step.done b{background:var(--green);color:#fff}
+  /* Intro */
+  .intro{background:var(--navy);color:#fff;border-radius:22px;padding:22px 20px 18px;position:relative;overflow:hidden}
+  .intro::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,#2EE06F 0%,transparent 65%);opacity:.35}
+  .intro h1{font-size:28px;line-height:1.05;margin:0 0 8px;letter-spacing:-.02em;max-width:560px;position:relative;z-index:1}
+  .intro p{margin:0;color:#C7D3E8;font-size:15px;line-height:1.5;max-width:620px;position:relative;z-index:1}
+  .intro p strong{color:#fff}
+  .formats{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;position:relative;z-index:1}
+  .formats span{font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;letter-spacing:.02em;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);padding:6px 8px;border-radius:999px}
+  /* Dropzone */
+  .drop{margin-top:14px;background:var(--surface);border:2px dashed var(--line);border-radius:var(--radius);padding:22px 18px;text-align:center;cursor:pointer;transition:.15s;box-shadow:var(--shadow)}
+  .drop:hover,.drop.drag{border-color:var(--green);background:var(--green-soft)}
+  .drop .icon{width:56px;height:56px;border-radius:16px;background:var(--green-soft);display:grid;place-items:center;margin:0 auto 10px;font-size:26px}
+  .drop h2{margin:0 0 4px;font-size:18px}
+  .drop p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+  .drop .browse{margin-top:14px;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:0 20px;font-weight:800;cursor:pointer;min-height:46px}
+  @media (prefers-color-scheme: light){ .drop .browse{background:var(--navy);color:#fff} }
+  .drop .browse:active{transform:scale(.98)}
+  .hidden{display:none !important}
+  /* Cards */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-top:14px}
+  .card h3{margin:0 0 4px;font-size:16px;letter-spacing:-.01em}
+  .card .sub{color:var(--muted);font-size:13.5px;line-height:1.45;margin:0}
+  /* File bar */
+  .filebar{display:flex;gap:12px;align-items:flex-start}
+  .filebar .thumb{width:48px;height:48px;border-radius:12px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:22px;flex:none}
+  .filebar .meta{min-width:0;flex:1}
+  .filebar .name{font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .filebar .facts{color:var(--muted);font-size:13px;margin-top:2px;line-height:1.4}
+  .badge{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.02em;padding:3px 8px;border-radius:999px;background:var(--green-soft);color:var(--green-dark);vertical-align:2px;margin-left:6px;white-space:nowrap}
+  .badge.video{background:var(--amber-soft);color:var(--amber)}
+  .linkbtn{background:none;border:0;color:var(--muted);font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:8px;min-height:44px}
+  /* Waveform */
+  .wave-wrap{margin-top:6px}
+  .wave-box{position:relative;height:148px;border-radius:14px;background:var(--surface2);border:1px solid var(--line);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  #waveCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .sel{position:absolute;top:0;bottom:0;background:color-mix(in srgb, var(--green) 14%, transparent);border-left:2px solid var(--green);border-right:2px solid var(--green);cursor:grab}
+  .sel.cut{background:color-mix(in srgb, var(--red) 13%, transparent);border-color:var(--red)}
+  .sel:active{cursor:grabbing}
+  .handle{position:absolute;top:0;bottom:0;width:36px;margin-left:-18px;cursor:ew-resize;display:grid;place-items:end center;padding-bottom:8px;z-index:3}
+  .handle::before{content:"";width:16px;height:44px;border-radius:6px;background:var(--green);box-shadow:0 2px 8px rgba(0,0,0,.25);border:2px solid #fff}
+  .sel.cut ~ .handle::before, .handle.cut::before{background:var(--red)}
+  .handle .grip{position:absolute;bottom:14px;width:2px;height:20px;background:rgba(255,255,255,.85);box-shadow:4px 0 0 rgba(255,255,255,.85),-4px 0 0 rgba(255,255,255,.85)}
+  .playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.85;pointer-events:none;z-index:2}
+  .playhead::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:7px solid var(--ink)}
+  .ruler{position:relative;height:20px;margin-top:4px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted)}
+  .ruler span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .ruler span:first-child{transform:none}
+  .ruler span:last-child{transform:translateX(-100%)}
+  /* Transport */
+  .transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .tbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:0 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:46px}
+  .tbtn.primary{background:var(--green);border-color:var(--green);color:#04150A;padding:0 20px}
+  @media (prefers-color-scheme: light){ .tbtn.primary{color:#fff;background:var(--green-dark);border-color:var(--green-dark)} }
+  .tbtn:active{transform:scale(.98)}
+  .timecode{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:15px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .timecode small{color:var(--muted)}
+  .loopOn{outline:2px solid var(--green);outline-offset:1px}
+  /* Mode */
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface2);border:1px solid var(--line);padding:6px;border-radius:14px;margin-top:12px}
+  .seg button{border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:800;cursor:pointer;padding:10px 8px;line-height:1.25;min-height:52px}
+  .seg button small{display:block;font-weight:600;font-size:12px;margin-top:2px}
+  .seg button.on-keep{background:var(--green);color:#04150A}
+  @media (prefers-color-scheme: light){ .seg button.on-keep{color:#fff;background:var(--green-dark)} }
+  .seg button.on-cut{background:var(--red);color:#fff}
+  /* Number controls */
+  .nums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+  @media (max-width:560px){ .nums{grid-template-columns:1fr} }
+  .numbox{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .numbox label{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px}
+  .numrow{display:flex;gap:6px;align-items:stretch}
+  .numrow input[type="number"]{flex:1;min-width:0;width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:600;text-align:center}
+  .stepbtn{width:44px;flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;font-size:18px;font-weight:800;cursor:pointer;min-height:44px}
+  .numbox input[type="range"]{width:100%;margin-top:10px;accent-color:var(--green);min-height:36px}
+  .numbox.cut-accent input[type="range"]{accent-color:var(--red)}
+  .sentence{margin-top:14px;background:var(--green-soft);border:1px solid color-mix(in srgb, var(--green) 35%, var(--line));border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.55}
+  .sentence.cut{background:var(--red-soft);border-color:color-mix(in srgb, var(--red) 35%, var(--line))}
+  .sentence b{font-family:"IBM Plex Mono",monospace}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:0 14px;font-weight:700;font-size:13.5px;cursor:pointer;min-height:40px}
+  .chip:active{transform:scale(.97)}
+  .fine{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+  .fine span{font-size:12.5px;color:var(--muted);font-weight:700}
+  .fine button{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:0 10px;font-weight:700;font-size:12.5px;cursor:pointer;min-height:36px;font-family:"IBM Plex Mono",monospace}
+  /* Result */
+  .result{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .result .big{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1}
+  .result .big small{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:0}
+  .result .detail{color:var(--muted);font-size:13.5px;line-height:1.5;flex:1;min-width:200px}
+  .frow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .frow label{font-size:13px;font-weight:800;color:var(--muted)}
+  select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:0 12px;font-weight:700;min-height:44px}
+  .cta{flex:1;min-width:200px;background:var(--navy);color:#fff;border:0;border-radius:14px;font-weight:800;font-size:16px;padding:14px 18px;cursor:pointer;min-height:54px}
+  @media (prefers-color-scheme: dark){ .cta{background:var(--green);color:#06280F} }
+  .cta:active{transform:scale(.99)}
+  .cta:disabled{opacity:.55;cursor:wait}
+  .ghostbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;font-weight:800;padding:0 18px;cursor:pointer;min-height:54px}
+  .status{margin-top:12px;font-size:14px;line-height:1.5;border-radius:12px;padding:12px 14px;display:none}
+  .status.ok{display:block;background:var(--green-soft);border:1px solid color-mix(in srgb, var(--green) 40%, var(--line))}
+  .status.err{display:block;background:var(--red-soft);border:1px solid color-mix(in srgb, var(--red) 40%, var(--line))}
+  .status a{color:inherit;font-weight:800}
+  .dlrow{display:none;margin-top:10px;gap:8px;flex-wrap:wrap}
+  .dlrow.show{display:flex}
+  .dlrow a{flex:1;min-width:180px;text-align:center;text-decoration:none;background:var(--green);color:#04150A;font-weight:800;border-radius:12px;padding:14px;min-height:50px}
+  @media (prefers-color-scheme: light){ .dlrow a{color:#fff;background:var(--green-dark)} }
+  .help{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.6}
+  .help b{color:var(--ink)}
+  progress{width:100%;height:10px;accent-color:var(--green)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="steps" aria-label="Steps">
+    <div class="step active" id="step1"><b>1</b> Add a song or video</div>
+    <div class="step" id="step2"><b>2</b> Pick the section</div>
+    <div class="step" id="step3"><b>3</b> Preview &amp; save</div>
+  </div>
+
+  <section class="intro">
+    <h1>Cut the exact part you want — from any song or video.</h1>
+    <p>Drop in an <strong>MP3, a voice note, or a full video</strong> — the audio is pulled out automatically. Drag the bar to mark where the cut starts and ends, type the seconds if you prefer, listen back, re-cut as many times as you like, then save it.</p>
+    <div class="formats" aria-label="Supported formats">
+      <span>MP3</span><span>M4A</span><span>WAV</span><span>AAC</span><span>OGG</span><span>FLAC</span><span>MP4 VIDEO</span><span>MOV VIDEO</span><span>WEBM</span>
+    </div>
+  </section>
+
+  <!-- Upload -->
+  <div class="drop" id="dropZone" role="button" tabindex="0" aria-label="Choose an audio or video file">
+    <div class="icon" aria-hidden="true">🎵</div>
+    <h2 id="dropTitle">Tap to choose a file, or drop it here</h2>
+    <p id="dropSub">Any audio file works. Video files work too — only the sound is kept.<br>Perfect for making a short booth song out of a long track.</p>
+    <button class="browse" id="browseBtn" type="button">Choose song or video</button>
+    <input type="file" id="fileInput" class="hidden" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.mp4,.m4v,.mov,.webm,.mkv">
+    <div id="loadBox" class="hidden" style="margin-top:14px;text-align:left">
+      <progress id="loadProg" max="100" value="40"></progress>
+      <p style="margin:6px 0 0;font-size:13.5px;color:var(--muted)" id="loadText">Reading your file…</p>
+    </div>
+  </div>
+
+  <!-- Editor -->
+  <div id="editor" class="hidden">
+
+    <section class="card" aria-label="Your file">
+      <div class="filebar">
+        <div class="thumb" id="fileThumb" aria-hidden="true">🎵</div>
+        <div class="meta">
+          <div class="name" id="fileName">—</div>
+          <div class="facts" id="fileFacts">—</div>
+        </div>
+        <button class="linkbtn" id="changeBtn" type="button">Change file</button>
+      </div>
+
+      <div class="wave-wrap">
+        <div class="wave-box" id="waveBox">
+          <canvas id="waveCanvas"></canvas>
+          <div class="sel" id="selBox"></div>
+          <div class="handle" id="handleL" aria-label="Start handle"><span class="grip"></span></div>
+          <div class="handle" id="handleR" aria-label="End handle"><span class="grip"></span></div>
+          <div class="playhead" id="playhead" style="left:0%"></div>
+        </div>
+        <div class="ruler" id="ruler"></div>
+      </div>
+
+      <div class="transport">
+        <button class="tbtn primary" id="playSelBtn" type="button">▶ Play selection</button>
+        <button class="tbtn" id="playAllBtn" type="button">Play whole song</button>
+        <button class="tbtn" id="stopBtn" type="button">■ Stop</button>
+        <button class="tbtn" id="loopBtn" type="button" aria-pressed="false">↻ Loop</button>
+        <span class="timecode" id="timecode">0:00.0 <small>/ 0:00</small></span>
+      </div>
+      <p class="sub" style="margin-top:10px">Drag the <b>green handles</b> to move the start and end. Drag the middle to move the whole section. Tap anywhere on the waveform to hear from there.</p>
+    </section>
+
+    <section class="card" aria-label="Trim settings">
+      <h3>What should happen to the selected part?</h3>
+      <div class="seg" role="group" aria-label="Trim mode">
+        <button type="button" id="modeKeep" class="on-keep">✓ KEEP this part<small>Save only the selected section — the rest is removed</small></button>
+        <button type="button" id="modeCut">✕ CUT this part OUT<small>Remove the selected section — keep everything else</small></button>
+      </div>
+
+      <div class="nums">
+        <div class="numbox" id="boxStart">
+          <label for="inStart">Start — seconds</label>
+          <div class="numrow">
+            <button class="stepbtn" type="button" data-step="start:-1" aria-label="Start minus 1 second">−</button>
+            <input type="number" id="inStart" min="0" step="0.1" value="0">
+            <button class="stepbtn" type="button" data-step="start:1" aria-label="Start plus 1 second">+</button>
+          </div>
+          <input type="range" id="rgStart" min="0" max="100" step="0.1" value="0" aria-label="Start slider">
+        </div>
+        <div class="numbox" id="boxLen">
+          <label for="inLen">Length — seconds</label>
+          <div class="numrow">
+            <button class="stepbtn" type="button" data-step="len:-1" aria-label="Length minus 1 second">−</button>
+            <input type="number" id="inLen" min="0" step="0.1" value="0">
+            <button class="stepbtn" type="button" data-step="len:1" aria-label="Length plus 1 second">+</button>
+          </div>
+          <input type="range" id="rgLen" min="0" max="100" step="0.1" value="0" aria-label="Length slider">
+        </div>
+        <div class="numbox" id="boxEnd">
+          <label for="inEnd">End — seconds</label>
+          <div class="numrow">
+            <button class="stepbtn" type="button" data-step="end:-1" aria-label="End minus 1 second">−</button>
+            <input type="number" id="inEnd" min="0" step="0.1" value="0">
+            <button class="stepbtn" type="button" data-step="end:1" aria-label="End plus 1 second">+</button>
+          </div>
+          <input type="range" id="rgEnd" min="0" max="100" step="0.1" value="0" aria-label="End slider">
+        </div>
+      </div>
+
+      <div class="sentence" id="sentence">—</div>
+
+      <div class="chips" aria-label="Quick picks">
+        <button class="chip" type="button" data-preset="example">★ Your example: start 15s · 30s long</button>
+        <button class="chip" type="button" data-preset="first15">First 15 seconds</button>
+        <button class="chip" type="button" data-preset="first30">First 30 seconds</button>
+        <button class="chip" type="button" data-preset="last30">Last 30 seconds</button>
+        <button class="chip" type="button" data-preset="all">Whole song</button>
+      </div>
+
+      <div class="fine" aria-label="Fine adjust">
+        <span>Nudge start:</span>
+        <button type="button" data-nudge="start:-1">−1s</button>
+        <button type="button" data-nudge="start:-0.1">−0.1s</button>
+        <button type="button" data-nudge="start:0.1">+0.1s</button>
+        <button type="button" data-nudge="start:1">+1s</button>
+        <span style="margin-left:6px">Nudge end:</span>
+        <button type="button" data-nudge="end:-1">−1s</button>
+        <button type="button" data-nudge="end:-0.1">−0.1s</button>
+        <button type="button" data-nudge="end:0.1">+0.1s</button>
+        <button type="button" data-nudge="end:1">+1s</button>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Save trimmed song">
+      <div class="result">
+        <div class="big"><span id="resDur">0:00</span><br><small>TRIMMED LENGTH</small></div>
+        <div class="detail" id="resDetail">—</div>
+      </div>
+      <div class="frow">
+        <label for="fmtSel">Save as</label>
+        <select id="fmtSel">
+          <option value="mp3" selected>MP3 — works everywhere, best for the booth</option>
+          <option value="wav">WAV — biggest, studio quality</option>
+        </select>
+        <label for="fadeSel">Fade edges</label>
+        <select id="fadeSel">
+          <option value="0" selected>No fade</option>
+          <option value="0.5">0.5 sec fade in + out</option>
+          <option value="1">1 sec fade in + out</option>
+          <option value="2">2 sec fade in + out</option>
+        </select>
+      </div>
+      <div class="frow">
+        <button class="ghostbtn" id="previewBtn" type="button">▶ Preview trimmed result</button>
+        <button class="cta" id="exportBtn" type="button">Trim &amp; save song</button>
+      </div>
+      <div class="status" id="statusBox" role="status"></div>
+      <div class="dlrow" id="dlRow"><a id="dlLink" href="#" download>⬇ Download trimmed song</a></div>
+      <p class="help"><b>Not happy with the cut?</b> Just drag the handles again and press <b>Trim &amp; save</b> again — you can re-cut as many times as you like, the original file is never changed. On iPhone, the download lands in <b>Files → Downloads</b>, ready to upload to the booth.</p>
+    </section>
+  </div>
+
+  <p class="help" id="footHelp">Works with songs you already have as a file — from Files, WhatsApp, email, or a download on your laptop sent to this phone. Video files are converted to audio right here when you pick them.</p>
+</div>
+
+<video id="player" playsinline preload="auto" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px"></video>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var dropZone=$("dropZone"), fileInput=$("fileInput"), editor=$("editor");
+  var waveBox=$("waveBox"), canvas=$("waveCanvas"), ctx2d=canvas.getContext("2d");
+  var selBox=$("selBox"), handleL=$("handleL"), handleR=$("handleR"), playhead=$("playhead"), ruler=$("ruler");
+
+  var actx=null;
+  var originalBuffer=null, fileNameBase="song", fileMeta=null, peaks=null;
+  var startSec=0, endSec=0, mode="keep"; // keep | cut
+  var loopOn=false;
+
+  // playback state
+  var srcNode=null, playStartedAt=0, playOffset=0, playDur=0, playing=false, playMode="sel", rafId=null, pausedAt=null;
+  var player=$("player"), mediaURL=null, engine="media", playQueue=[], queueIdx=0, segEnd=0, seekPending=false;
+
+  // Ask the phone to treat this page's sound like a music app: the
+  // "playback" audio session plays out loud even when the silent switch
+  // is on — the same session Apple Music uses (Audio Session API, iOS 17+).
+  // Without it the page stays in the default ambient session, which the
+  // mute switch silences no matter which element or API produces the
+  // sound. Re-asserted before every play in case the browser resets it.
+  function loudSession(){
+    try{ if("audioSession" in navigator) navigator.audioSession.type="playback"; }catch(_){}
+  }
+  loudSession();
+
+  function ensureCtx(){
+    if(!actx){ actx = new (window.AudioContext||window.webkitAudioContext)(); }
+    if(actx.state==="suspended"){ actx.resume(); }
+    return actx;
+  }
+  function fmt(t){
+    if(!isFinite(t)||t<0) t=0;
+    var m=Math.floor(t/60), s=t-m*60;
+    var ss = s<10 ? "0"+s.toFixed(1) : s.toFixed(1);
+    if(s>=9.95 && s<10) ss="0"+s.toFixed(1);
+    return m+":"+(s<10&&Math.floor(s)!==0?"":"")+ (Math.floor(s)<10?"0":"")+Math.floor(s)+"."+Math.floor((s%1)*10);
+  }
+  function fmtShort(t){
+    if(!isFinite(t)||t<0) t=0;
+    var m=Math.floor(t/60), s=Math.round(t-m*60);
+    if(s===60){m++;s=0;}
+    return m+":"+(s<10?"0":"")+s;
+  }
+  function fmtExact(t){ return fmtShort(t)+" ("+Number(t).toFixed(1)+"s)"; }
+  function clampSel(){
+    if(!originalBuffer) return;
+    var D=originalBuffer.duration;
+    startSec=Math.max(0,Math.min(startSec,D-0.1));
+    endSec=Math.max(startSec+0.1,Math.min(endSec,D));
+    if(endSec-startSec<0.1) endSec=Math.min(D,startSec+0.1);
+  }
+  function resultDuration(){
+    if(!originalBuffer) return 0;
+    var sel=endSec-startSec;
+    return mode==="keep" ? sel : originalBuffer.duration-sel;
+  }
+
+  // ---------- File loading ----------
+  function setLoading(on,txt){
+    $("loadBox").classList.toggle("hidden",!on);
+    if(txt) $("loadText").textContent=txt;
+  }
+  function showError(msg){
+    var b=$("statusBox"); b.className="status err"; b.textContent=msg;
+    editor.classList.remove("hidden");
+  }
+  function handleFile(file){
+    if(!file) return;
+    stopPlayback();
+    if(mediaURL){ try{ URL.revokeObjectURL(mediaURL); }catch(_){} mediaURL=null; }
+    engine="media";
+    try{ mediaURL=URL.createObjectURL(file); player.src=mediaURL; player.load(); }catch(_){ engine="buffer"; }
+    setLoading(true,"Reading “"+file.name+"”…");
+    $("dropTitle").textContent="Loading your file…";
+    var reader=new FileReader();
+    reader.onload=function(){
+      var c=ensureCtx();
+      var buf=reader.result;
+      c.decodeAudioData(buf.slice(0), function(decoded){
+        originalBuffer=decoded;
+        fileNameBase=(file.name||"song").replace(/\.[^.]+$/,"").replace(/[^\w\- ]+/g,"").trim()||"song";
+        var isVideo=/^video\//.test(file.type) || /\.(mp4|m4v|mov|webm|mkv)$/i.test(file.name||"");
+        fileMeta={name:file.name,size:file.size,isVideo:isVideo,type:file.type};
+        // default selection: first 30s or whole song, whichever is shorter
+        startSec=0; endSec=Math.min(decoded.duration,30);
+        if(decoded.duration>45){ startSec=0; endSec=30; }
+        computePeaks(); buildRuler(); syncUI(); drawWave();
+        $("fileName").textContent=file.name;
+        $("fileThumb").textContent=isVideo?"🎬":"🎵";
+        $("fileFacts").innerHTML=
+          fmtShort(decoded.duration)+" long · "+(file.size?(file.size/1048576).toFixed(2)+" MB · ":"")+
+          decoded.sampleRate+" Hz · "+(decoded.numberOfChannels===1?"Mono":"Stereo")+
+          (isVideo?'<span class="badge video">VIDEO → AUDIO</span>':'<span class="badge">AUDIO</span>');
+        editor.classList.remove("hidden");
+        $("step1").classList.add("done"); $("step1").classList.remove("active");
+        $("step2").classList.add("active");
+        $("dropTitle").textContent="File loaded — pick another any time";
+        $("dropSub").innerHTML="Tap here or drop a different file to start over.";
+        setLoading(false);
+        var b=$("statusBox"); b.className="status"; b.textContent="";
+        $("dlRow").classList.remove("show");
+        editor.scrollIntoView({behavior:"smooth",block:"start"});
+      }, function(err){
+        setLoading(false);
+        $("dropTitle").textContent="That file could not be read as sound";
+        $("dropSub").innerHTML="Try an MP3, M4A, WAV, or an MP4/MOV video. Some protected files (like Apple Music downloads) cannot be opened by any trimmer.";
+        var b=$("statusBox"); b.className="status err";
+        b.textContent="Could not decode “"+file.name+"”. If it is a video, MP4 and MOV work best. If it came from a streaming app, it may be protected — a plain MP3 file will work.";
+        editor.classList.remove("hidden");
+      });
+    };
+    reader.onerror=function(){ setLoading(false); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  dropZone.addEventListener("click",function(e){ if(e.target!==fileInput) fileInput.click(); });
+  dropZone.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fileInput.click(); }});
+  $("browseBtn").addEventListener("click",function(e){ e.stopPropagation(); fileInput.click(); });
+  $("changeBtn").addEventListener("click",function(){ fileInput.click(); });
+  fileInput.addEventListener("change",function(){ handleFile(fileInput.files[0]); fileInput.value=""; });
+  ["dragenter","dragover"].forEach(function(ev){ dropZone.addEventListener(ev,function(e){ e.preventDefault(); dropZone.classList.add("drag"); }); });
+  ["dragleave","drop"].forEach(function(ev){ dropZone.addEventListener(ev,function(e){ e.preventDefault(); dropZone.classList.remove("drag"); }); });
+  dropZone.addEventListener("drop",function(e){ var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; handleFile(f); });
+
+  // ---------- Waveform ----------
+  function computePeaks(){
+    var ch0=originalBuffer.getChannelData(0);
+    var ch1=originalBuffer.numberOfChannels>1?originalBuffer.getChannelData(1):null;
+    var N=720; peaks=new Float32Array(N);
+    var per=Math.floor(ch0.length/N);
+    for(var i=0;i<N;i++){
+      var max=0, off=i*per;
+      for(var j=0;j<per;j+=Math.max(1,Math.floor(per/24))){
+        var v=Math.abs(ch0[off+j]); if(ch1) v=(v+Math.abs(ch1[off+j]))/2;
+        if(v>max) max=v;
+      }
+      peaks[i]=max;
+    }
+  }
+  function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function drawWave(){
+    if(!originalBuffer||!peaks) return;
+    var r=waveBox.getBoundingClientRect();
+    var dpr=window.devicePixelRatio||1;
+    var W=Math.max(10,Math.floor(r.width)), H=Math.max(10,Math.floor(r.height));
+    if(canvas.width!==W*dpr){ canvas.width=W*dpr; canvas.height=H*dpr; }
+    ctx2d.setTransform(dpr,0,0,dpr,0,0);
+    ctx2d.clearRect(0,0,W,H);
+    var D=originalBuffer.duration;
+    var sx=startSec/D*W, ex=endSec/D*W;
+    var colWave=cssVar("--wave")||"#B9C4D6";
+    var colSel= mode==="keep" ? (cssVar("--wave-sel")||"#00B94F") : (cssVar("--red")||"#E5484D");
+    var colMid=cssVar("--muted")||"#667085";
+    var n=peaks.length, bw=W/n;
+    for(var i=0;i<n;i++){
+      var x=i*bw, inSel = x>=sx && x<=ex;
+      var h=Math.max(2,peaks[i]*(H-18));
+      ctx2d.fillStyle = inSel ? colSel : colWave;
+      ctx2d.globalAlpha = inSel ? 0.95 : 0.75;
+      ctx2d.fillRect(x+0.5,(H-h)/2,Math.max(1,bw-1),h);
+    }
+    ctx2d.globalAlpha=1;
+    ctx2d.fillStyle=colMid; ctx2d.fillRect(0,H/2,W,1);
+    positionSel();
+  }
+  function positionSel(){
+    if(!originalBuffer) return;
+    var D=originalBuffer.duration;
+    var l=startSec/D*100, rr=endSec/D*100;
+    selBox.style.left=l+"%"; selBox.style.width=Math.max(0,rr-l)+"%";
+    selBox.classList.toggle("cut",mode==="cut");
+    handleL.style.left=l+"%"; handleR.style.left=rr+"%";
+    handleL.classList.toggle("cut",mode==="cut"); handleR.classList.toggle("cut",mode==="cut");
+  }
+  function buildRuler(){
+    ruler.innerHTML="";
+    if(!originalBuffer) return;
+    var D=originalBuffer.duration;
+    var steps = D<=35?5 : D<=95?10 : D<=200?20 : 30;
+    for(var t=0;t<=D+0.001;t+=steps){
+      var s=document.createElement("span");
+      s.style.left=(t/D*100)+"%"; s.textContent=fmtShort(t);
+      ruler.appendChild(s);
+    }
+  }
+  window.addEventListener("resize",function(){ drawWave(); });
+
+  // ---------- Dragging ----------
+  function xToTime(clientX){
+    var r=waveBox.getBoundingClientRect();
+    var p=(clientX-r.left)/r.width; p=Math.max(0,Math.min(1,p));
+    return p*originalBuffer.duration;
+  }
+  var drag=null;
+  function startDrag(kind,e){
+    if(!originalBuffer) return;
+    ensureCtx(); stopPlayback();
+    drag={kind:kind, startX:e.clientX, origStart:startSec, origEnd:endSec};
+    if(e.target.setPointerCapture) { try{ e.target.setPointerCapture(e.pointerId); }catch(_){} }
+    e.preventDefault();
+  }
+  function moveDrag(e){
+    if(!drag||!originalBuffer) return;
+    var D=originalBuffer.duration;
+    var r=waveBox.getBoundingClientRect();
+    var dt=(e.clientX-drag.startX)/r.width*D;
+    var t=xToTime(e.clientX);
+    if(drag.kind==="L"){ startSec=Math.min(t,endSec-0.1); }
+    else if(drag.kind==="R"){ endSec=Math.max(t,startSec+0.1); }
+    else if(drag.kind==="M"){
+      var len=drag.origEnd-drag.origStart;
+      var ns=drag.origStart+dt; ns=Math.max(0,Math.min(ns,D-len));
+      startSec=ns; endSec=ns+len;
+    } else if(drag.kind==="seek"){
+      // tap: move playhead preview position by playing from there briefly is handled on click
+      return;
+    }
+    clampSel(); syncUI(false); drawWave();
+  }
+  function endDrag(){ drag=null; }
+  handleL.addEventListener("pointerdown",function(e){ startDrag("L",e); });
+  handleR.addEventListener("pointerdown",function(e){ startDrag("R",e); });
+  selBox.addEventListener("pointerdown",function(e){ startDrag("M",e); });
+  [handleL,handleR,selBox].forEach(function(el){
+    el.addEventListener("pointermove",moveDrag);
+    el.addEventListener("pointerup",endDrag);
+    el.addEventListener("pointercancel",endDrag);
+  });
+  waveBox.addEventListener("pointerdown",function(e){
+    if(e.target===handleL||e.target===handleR||e.target===selBox) return;
+    if(!originalBuffer) return;
+    // tap on empty waveform: play from that point to the end of selection (or song)
+    var t=xToTime(e.clientX);
+    playFrom(t, Math.max(t+0.1, (t<endSec&&t>=startSec)?endSec:originalBuffer.duration), "seek");
+  });
+
+  // ---------- Controls sync ----------
+  var inStart=$("inStart"), inEnd=$("inEnd"), inLen=$("inLen");
+  var rgStart=$("rgStart"), rgEnd=$("rgEnd"), rgLen=$("rgLen");
+  function syncUI(fromInputs){
+    if(!originalBuffer) return;
+    var D=originalBuffer.duration;
+    [rgStart,rgEnd,rgLen].forEach(function(r){ r.max=D; });
+    if(!fromInputs){
+      inStart.value=startSec.toFixed(1); inEnd.value=endSec.toFixed(1); inLen.value=(endSec-startSec).toFixed(1);
+    }
+    rgStart.value=startSec; rgEnd.value=endSec; rgLen.value=(endSec-startSec);
+    // sentence
+    var sel=endSec-startSec, res=resultDuration();
+    var sEl=$("sentence");
+    sEl.classList.toggle("cut",mode==="cut");
+    if(mode==="keep"){
+      sEl.innerHTML="Start at <b>"+startSec.toFixed(1)+"s</b>, keep <b>"+sel.toFixed(1)+"s</b>, stop at <b>"+endSec.toFixed(1)+"s</b>. Everything outside that is removed — your saved song is <b>"+fmtShort(res)+"</b> long.";
+    } else {
+      sEl.innerHTML="Cut out <b>"+sel.toFixed(1)+"s</b> — from <b>"+startSec.toFixed(1)+"s</b> to <b>"+endSec.toFixed(1)+"s</b>. The two remaining parts join together — your saved song is <b>"+fmtShort(res)+"</b> long.";
+    }
+    $("resDur").textContent=fmtShort(res);
+    $("resDetail").innerHTML="Original: <b>"+fmtExact(originalBuffer.duration)+"</b> · Selected: <b>"+fmtExact(sel)+"</b> · "+
+      (mode==="keep"?"You keep the selection.":"You remove the selection.")+
+      "<br>Estimated MP3 size: ~"+Math.max(0.1,res*128/8/1024).toFixed(1)+" MB · WAV: ~"+Math.max(0.1,res*originalBuffer.sampleRate*originalBuffer.numberOfChannels*2/1048576).toFixed(1)+" MB";
+    $("timecode").innerHTML=fmt(startSec)+" <small>/ "+fmtShort(originalBuffer.duration)+"</small>";
+    positionSel();
+  }
+  function applyInputs(which){
+    if(!originalBuffer) return;
+    var D=originalBuffer.duration;
+    var s=parseFloat(inStart.value), e=parseFloat(inEnd.value), l=parseFloat(inLen.value);
+    if(which==="start" && isFinite(s)) startSec=s;
+    if(which==="end" && isFinite(e)) endSec=e;
+    if(which==="len" && isFinite(l)){ endSec=startSec+l; }
+    if(which==="startLen" && isFinite(s)&&isFinite(l)){ startSec=s; endSec=s+l; }
+    clampSel(); syncUI(); drawWave();
+  }
+  inStart.addEventListener("change",function(){ applyInputs("start"); });
+  inEnd.addEventListener("change",function(){ applyInputs("end"); });
+  inLen.addEventListener("change",function(){ applyInputs("len"); });
+  rgStart.addEventListener("input",function(){ startSec=parseFloat(rgStart.value); clampSel(); inStart.value=startSec.toFixed(1); inLen.value=(endSec-startSec).toFixed(1); rgEnd.value=endSec; rgLen.value=endSec-startSec; syncUI(true); inStart.value=startSec.toFixed(1); drawWave(); });
+  rgEnd.addEventListener("input",function(){ endSec=parseFloat(rgEnd.value); clampSel(); syncUI(); drawWave(); });
+  rgLen.addEventListener("input",function(){ endSec=startSec+parseFloat(rgLen.value); clampSel(); syncUI(); drawWave(); });
+  document.querySelectorAll("[data-step]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var parts=btn.getAttribute("data-step").split(":"), which=parts[0], d=parseFloat(parts[1]);
+      if(which==="start") startSec+=d; else if(which==="end") endSec+=d; else if(which==="len") endSec=startSec+(endSec-startSec)+d;
+      clampSel(); syncUI(); drawWave();
+    });
+  });
+  document.querySelectorAll("[data-nudge]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var parts=btn.getAttribute("data-nudge").split(":"), which=parts[0], d=parseFloat(parts[1]);
+      if(which==="start") startSec+=d; else endSec+=d;
+      clampSel(); syncUI(); drawWave();
+    });
+  });
+  document.querySelectorAll("[data-preset]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      if(!originalBuffer) return;
+      var D=originalBuffer.duration, p=btn.getAttribute("data-preset");
+      if(p==="example"){ startSec=Math.min(15,Math.max(0,D-1)); endSec=Math.min(D,startSec+30); }
+      if(p==="first15"){ startSec=0; endSec=Math.min(D,15); }
+      if(p==="first30"){ startSec=0; endSec=Math.min(D,30); }
+      if(p==="last30"){ endSec=D; startSec=Math.max(0,D-30); }
+      if(p==="all"){ startSec=0; endSec=D; }
+      clampSel(); syncUI(); drawWave(); playSegment(startSec,endSec,"sel");
+    });
+  });
+
+  // Mode
+  function setMode(m){
+    mode=m;
+    $("modeKeep").className = m==="keep" ? "on-keep" : "";
+    $("modeCut").className = m==="cut" ? "on-cut" : "";
+    $("boxStart").classList.toggle("cut-accent",m==="cut");
+    $("boxEnd").classList.toggle("cut-accent",m==="cut");
+    $("boxLen").classList.toggle("cut-accent",m==="cut");
+    syncUI(); drawWave();
+  }
+  $("modeKeep").addEventListener("click",function(){ setMode("keep"); });
+  $("modeCut").addEventListener("click",function(){ setMode("cut"); });
+
+  // ---------- Playback ----------
+  // Two layers make the sound play out loud on iPhone, silent switch or
+  // not: the page requests the "playback" audio session (loudSession,
+  // above — what music apps use), and playback runs through a real media
+  // element rather than the decoded buffer alone. The buffer path is kept
+  // only as a fallback for files the media element cannot open.
+  function setPlayingLabels(){
+    if(playMode==="sel") $("playSelBtn").textContent="■ Playing… tap Stop";
+    if(playMode==="all") $("playAllBtn").textContent="■ Playing… tap Stop";
+    if(playMode==="preview") $("previewBtn").textContent="■ Playing preview…";
+  }
+  function stopPlayback(){
+    if(srcNode){ try{ srcNode.onended=null; srcNode.stop(); }catch(_){} srcNode=null; }
+    try{ player.pause(); }catch(_){}
+    playing=false; pausedAt=null; playQueue=[]; queueIdx=0; seekPending=false;
+    if(rafId) cancelAnimationFrame(rafId); rafId=null;
+    $("playSelBtn").textContent="▶ Play selection";
+    $("playAllBtn").textContent="Play whole song";
+    $("previewBtn").textContent="▶ Preview trimmed result";
+  }
+  function currentPos(){
+    if(engine==="media" && mediaURL) return player.currentTime||0;
+    if(!actx) return playOffset;
+    return playOffset+(actx.currentTime-playStartedAt);
+  }
+  function advanceQueue(){
+    queueIdx++;
+    if(queueIdx<playQueue.length){ startQueueItem(); return; }
+    if(loopOn){ queueIdx=0; startQueueItem(); return; }
+    stopPlayback();
+  }
+  function startQueueItem(){
+    var seg=playQueue[queueIdx];
+    if(!seg){ stopPlayback(); return; }
+    playOffset=seg.a; playDur=Math.max(0.05,seg.b-seg.a); segEnd=seg.b;
+    if(engine==="media" && mediaURL){
+      playing=true; setPlayingLabels();
+      loudSession();
+      player.muted=false; player.volume=1;
+      seekPending=true;
+      try{ player.currentTime=seg.a; }catch(_){ seekPending=false; }
+      var p=null;
+      try{ p=player.play(); }catch(_){ fallbackToBuffer(); return; }
+      if(p&&p.catch){ p.catch(function(){ if(playing&&engine==="media") fallbackToBuffer(); }); }
+    } else {
+      startBufferItem(seg);
+    }
+    if(rafId) cancelAnimationFrame(rafId);
+    tick();
+  }
+  function startBufferItem(seg){
+    loudSession();
+    var c=ensureCtx();
+    if(srcNode){ try{ srcNode.onended=null; srcNode.stop(); }catch(_){} srcNode=null; }
+    var src=c.createBufferSource(); src.buffer=originalBuffer;
+    src.connect(c.destination);
+    src.start(0,seg.a,Math.max(0.05,seg.b-seg.a));
+    srcNode=src; playing=true; playStartedAt=c.currentTime;
+    src.onended=function(){ if(srcNode===src){ srcNode=null; advanceQueue(); } };
+    setPlayingLabels();
+  }
+  function fallbackToBuffer(){
+    if(engine==="buffer") return;
+    engine="buffer";
+    try{ player.pause(); }catch(_){}
+    if(playing && playQueue.length && playQueue[queueIdx]) startBufferItem(playQueue[queueIdx]);
+  }
+  player.addEventListener("error",function(){ if(playing) fallbackToBuffer(); },true);
+  player.addEventListener("seeked",function(){ seekPending=false; });
+  function tick(){
+    if(!playing||!originalBuffer) return;
+    var pos=currentPos();
+    if(engine==="media"){
+      // a seek to the position the player is already at fires no "seeked"
+      // event — being at/past the segment start means we have landed
+      if(seekPending && pos>=playOffset-0.05) seekPending=false;
+      // judge the segment end only once the seek to its start has landed
+      if(!seekPending && pos>=playOffset && pos>=segEnd-0.03){ advanceQueue(); return; }
+    }
+    playhead.style.left=(Math.min(Math.max(pos,0),originalBuffer.duration)/originalBuffer.duration*100)+"%";
+    $("timecode").innerHTML=fmt(pos)+" <small>/ "+fmtShort(originalBuffer.duration)+"</small>";
+    rafId=requestAnimationFrame(tick);
+  }
+  function playSegments(list,which){
+    if(!originalBuffer) return;
+    stopPlayback();
+    playQueue=list.filter(function(s){ return s.b-s.a>0.03; });
+    if(!playQueue.length) playQueue=list.slice(0,1);
+    queueIdx=0; playMode=which||"sel";
+    loudSession();
+    ensureCtx();
+    startQueueItem();
+  }
+  function playSegment(a,b,which){ playSegments([{a:a,b:b}],which); }
+  function playFrom(a,b,which){ playSegments([{a:a,b:b}],which); }
+  $("playSelBtn").addEventListener("click",function(){ if(playing){ stopPlayback(); } else playSegment(startSec,endSec,"sel"); });
+  $("playAllBtn").addEventListener("click",function(){ if(playing){ stopPlayback(); } else playSegment(0,originalBuffer.duration,"all"); });
+  $("stopBtn").addEventListener("click",stopPlayback);
+  $("loopBtn").addEventListener("click",function(){
+    loopOn=!loopOn; $("loopBtn").classList.toggle("loopOn",loopOn);
+    $("loopBtn").setAttribute("aria-pressed",loopOn?"true":"false");
+  });
+  $("previewBtn").addEventListener("click",function(){
+    if(playing){ stopPlayback(); return; }
+    if(mode==="keep"){ playSegment(startSec,endSec,"preview"); }
+    else {
+      // preview the cut result: the part before the selection, then the part
+      // after it, back-to-back — the playback queue chains the two segments
+      playSegments([{a:0,b:startSec},{a:endSec,b:originalBuffer.duration}],"preview");
+    }
+  });
+
+  // ---------- Build trimmed buffer ----------
+  function buildTrimmed(){
+    var sr=originalBuffer.sampleRate, ch=originalBuffer.numberOfChannels;
+    var fade=parseFloat($("fadeSel").value)||0;
+    var outBuf;
+    if(mode==="keep"){
+      var len=Math.floor((endSec-startSec)*sr);
+      outBuf=ensureCtx().createBuffer(ch,len,sr);
+      for(var cI=0;cI<ch;cI++){
+        var src=originalBuffer.getChannelData(cI), dst=outBuf.getChannelData(cI);
+        var off=Math.floor(startSec*sr);
+        for(var i=0;i<len;i++) dst[i]=src[off+i]||0;
+      }
+    } else {
+      var lenA=Math.floor(startSec*sr), lenB=Math.floor((originalBuffer.duration-endSec)*sr);
+      var len2=lenA+lenB;
+      outBuf=ensureCtx().createBuffer(ch,len2,sr);
+      for(var c2=0;c2<ch;c2++){
+        var src2=originalBuffer.getChannelData(c2), dst2=outBuf.getChannelData(c2);
+        var offB=Math.floor(endSec*sr);
+        for(var j=0;j<lenA;j++) dst2[j]=src2[j]||0;
+        for(var k=0;k<lenB;k++) dst2[lenA+k]=src2[offB+k]||0;
+      }
+    }
+    if(fade>0){
+      var fLen=Math.min(Math.floor(fade*sr), Math.floor(outBuf.length/2));
+      for(var cc=0;cc<ch;cc++){
+        var d=outBuf.getChannelData(cc);
+        for(var fi=0;fi<fLen;fi++){ var g=fi/fLen; d[fi]*=g; d[outBuf.length-1-fi]*=g; }
+      }
+    }
+    return outBuf;
+  }
+
+  // ---------- Encoders ----------
+  function encodeWAV(buffer){
+    var ch=buffer.numberOfChannels, sr=buffer.sampleRate, len=buffer.length;
+    var bytes=44+len*ch*2;
+    var ab=new ArrayBuffer(bytes), v=new DataView(ab);
+    function ws(off,s){ for(var i=0;i<s.length;i++) v.setUint8(off+i,s.charCodeAt(i)); }
+    ws(0,"RIFF"); v.setUint32(4,bytes-8,true); ws(8,"WAVE"); ws(12,"fmt ");
+    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,ch,true);
+    v.setUint32(24,sr,true); v.setUint32(28,sr*ch*2,true); v.setUint16(32,ch*2,true); v.setUint16(34,16,true);
+    ws(36,"data"); v.setUint32(40,len*ch*2,true);
+    var off=44;
+    var chans=[]; for(var c=0;c<ch;c++) chans.push(buffer.getChannelData(c));
+    for(var i=0;i<len;i++){ for(var c2=0;c2<ch;c2++){ var s=Math.max(-1,Math.min(1,chans[c2][i])); v.setInt16(off,s<0?s*0x8000:s*0x7FFF,true); off+=2; } }
+    return new Blob([ab],{type:"audio/wav"});
+  }
+  function floatTo16(arr){ var o=new Int16Array(arr.length); for(var i=0;i<arr.length;i++){ var s=Math.max(-1,Math.min(1,arr[i])); o[i]=s<0?s*0x8000:s*0x7FFF; } return o; }
+  function encodeMP3(buffer){
+    if(typeof lamejs==="undefined" || !lamejs.Mp3Encoder) return null;
+    var ch=buffer.numberOfChannels, sr=buffer.sampleRate;
+    var enc=new lamejs.Mp3Encoder(ch,sr,192);
+    var left=floatTo16(buffer.getChannelData(0));
+    var right= ch>1 ? floatTo16(buffer.getChannelData(1)) : left;
+    var parts=[], block=1152;
+    for(var i=0;i<left.length;i+=block){
+      var l=left.subarray(i,i+block);
+      var r= ch>1 ? right.subarray(i,i+block) : l;
+      var d= ch>1 ? enc.encodeBuffer(l,r) : enc.encodeBuffer(l);
+      if(d.length) parts.push(new Int8Array(d));
+    }
+    var end=enc.flush(); if(end.length) parts.push(new Int8Array(end));
+    return new Blob(parts,{type:"audio/mpeg"});
+  }
+
+  var lastURL=null;
+  $("exportBtn").addEventListener("click",function(){
+    if(!originalBuffer) return;
+    stopPlayback();
+    var btn=$("exportBtn"); btn.disabled=true; btn.textContent="Trimming…";
+    var box=$("statusBox"); box.className="status"; box.textContent="";
+    setTimeout(function(){
+      try{
+        var trimmed=buildTrimmed();
+        var fmtSel=$("fmtSel").value;
+        var blob=null, ext="mp3";
+        if(fmtSel==="mp3"){ blob=encodeMP3(trimmed); if(!blob){ ext="wav"; blob=encodeWAV(trimmed); } }
+        else { ext="wav"; blob=encodeWAV(trimmed); }
+        if(lastURL) URL.revokeObjectURL(lastURL);
+        lastURL=URL.createObjectURL(blob);
+        var name=fileNameBase+"-trimmed-"+fmtShort(resultDuration()).replace(":","m")+"s."+ext;
+        var link=$("dlLink"); link.href=lastURL; link.download=name;
+        link.textContent="⬇ Download "+name+" ("+(blob.size/1048576).toFixed(2)+" MB)";
+        $("dlRow").classList.add("show");
+        box.className="status ok";
+        box.innerHTML="Done — your trimmed song is <b>"+fmtShort(resultDuration())+"</b> long ("+ext.toUpperCase()+"). Tap the download button below to save it. Want it different? Move the handles and trim again.";
+        $("step2").classList.add("done"); $("step2").classList.remove("active"); $("step3").classList.add("done");
+        $("dlRow").scrollIntoView({behavior:"smooth",block:"nearest"});
+      }catch(err){
+        box.className="status err"; box.textContent="Trimming failed on this file. Try WAV instead of MP3, or a shorter selection.";
+      }
+      btn.disabled=false; btn.textContent="Trim & save song";
+    },30);
+  });
+})();
+</script>
+</body>
+</html>
